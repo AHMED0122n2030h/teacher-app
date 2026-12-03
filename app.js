@@ -258,12 +258,12 @@ V.book = id => {
   <div class="sum" style="margin-top:18px" id="sumBox">${sumHTML()}</div>
   <button class="btn block" style="margin-top:16px" data-a="toPay">التالي: الدفع ›</button></div>`;
 };
-function sumHTML() { const c = course(bk.cid), g = GROUPS.find(x => x.id === bk.gid); return `<div class="r"><span>الكورس</span><b>${esc(c.title)}</b></div><div class="r"><span>المجموعة</span><b>${g.n}</b></div><div class="r"><span>الميعاد</span><b style="font-size:14px">${g.w}</b></div><div class="r t"><span>الإجمالي</span><span>${nf(c.price)} ج.م</span></div>`; }
+function sumHTML() { const c = course(bk.cid), g = GROUPS.find(x => x.id === bk.gid); if (!c) return ''; return `<div class="r"><span>الكورس</span><b>${esc(c.title)}</b></div><div class="r"><span>المجموعة</span><b>${g.n}</b></div><div class="r"><span>الميعاد</span><b style="font-size:14px">${g.w}</b></div><div class="r t"><span>الإجمالي</span><span>${nf(c.price)} ج.م</span></div>`; }
 
 V.pay = () => {
   S.lock = true;
   if (!bk.cid || !bk.name) return `<div class="wrap page center"><p class="sub">ابدأ باختيار كورس.</p><a class="btn" href="#/courses">الكورسات</a></div>`;
-  const c = course(bk.cid);
+  const c = course(bk.cid); if (!c) return `<div class="wrap page">${spin()}</div>`;
   return `<div class="wrap page" style="max-width:620px">${crumb(`<a href="#/book/${bk.cid}">‹ رجوع للحجز</a>`)}
   <div class="stepper"><i class="on"></i><i class="on"></i><i></i></div><div class="stepper-l"><span>١. المجموعة والبيانات</span><b>٢. الدفع</b><span>٣. التأكيد</span></div>
   <h2 class="h">الدفع</h2><p class="sub">دفع تجريبي لعرض الخطوات — مفيش أي مبلغ هيتخصم. الحجز بيتسجل فعلاً في قاعدة البيانات ويظهر عند المدرس.</p>
@@ -513,8 +513,9 @@ document.addEventListener('click', async ev => {
     if (a === 'pm') { bk.pm = b.dataset.p; document.querySelectorAll('#pms .opt').forEach(o => o.classList.toggle('on', o === b)); return; }
     if (a === 'payNow') {
       b.disabled = true; b.textContent = 'جاري تأكيد الدفع…';
+      const c = course(bk.cid), g = GROUPS.find(x => x.id === bk.gid);
       await ensureVisitor();
-      const uid = auth.currentUser.uid, c = course(bk.cid), g = GROUPS.find(x => x.id === bk.gid);
+      const uid = auth.currentUser.uid;
       const no = 'MT-' + (30000 + Math.floor(Math.random() * 60000));
       const rec = { no, cid: bk.cid, courseTitle: c.title, name: bk.name, phone: bk.phone, year: bk.year, gid: bk.gid, group: g.n, when: g.w, price: c.price, method: bk.pm, status: 'pending', uid, ts: Date.now() };
       await setDoc(doc(db, 'bookings', no), rec);
