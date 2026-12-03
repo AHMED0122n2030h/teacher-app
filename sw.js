@@ -1,5 +1,5 @@
 // Offline shell + runtime cache for Firebase SDK modules and fonts. Data offline comes from Firestore's persistent cache.
-const V = 'tp-v1';
+const V = 'tp-v2';
 const SHELL = ['./', './index.html', './app.js', './firebase-config.js', './manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
