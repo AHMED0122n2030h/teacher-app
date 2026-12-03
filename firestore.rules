@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isTeacher() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && me().role == 'teacher'; }
+    // The student record a student/parent account is linked to (set on their own user doc).
+    function linkedTo(studentId) {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+             && me().get('studentId', '') == studentId;
+    }
+
+    // Accounts. Teacher role is only allowed for the listed teacher emails (edit this list).
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isTeacher());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role in ['student', 'parent', 'teacher']
+        && (request.resource.data.role != 'teacher' || request.auth.token.email in ['teacher@demo.eg']);
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == resource.data.role;
+    }
+
+    // Public catalogue: any signed-in user (including anonymous visitors) can read; only the teacher writes.
+    match /courses/{id} { allow read: if signedIn(); allow write: if isTeacher(); }
+    match /meta/{id}    { allow read: if signedIn(); allow write: if isTeacher(); }
+
+    match /students/{id} {
+      allow read: if isTeacher() || linkedTo(id);
+      allow create, delete: if isTeacher();
+      allow update: if isTeacher()
+        || (linkedTo(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['courses']));
+    }
+
+    // Bookings and payments: a visitor creates their own; the teacher manages all.
+    match /bookings/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending';
+      allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isTeacher();
+    }
+    match /payments/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isTeacher();
+    }
+
+    // Attendance, grades, notes: teacher writes; the linked student/parent reads their own only.
+    match /attendance/{id} { allow read: if isTeacher() || linkedTo(resource.data.studentId); allow write: if isTeacher(); }
+    match /grades/{id}     { allow read: if isTeacher() || linkedTo(resource.data.studentId); allow write: if isTeacher(); }
+    match /notes/{studentId} { allow read: if isTeacher() || linkedTo(studentId); allow write: if isTeacher(); }
+  }
+}
