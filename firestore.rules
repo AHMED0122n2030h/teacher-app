@@ -22,8 +22,8 @@ service cloud.firestore {
     }
 
     // Public catalogue: any signed-in user (including anonymous visitors) can read; only the teacher writes.
-    match /courses/{id} { allow read: if signedIn(); allow write: if isTeacher(); }
-    match /meta/{id}    { allow read: if signedIn(); allow write: if isTeacher(); }
+    match /courses/{id} { allow read: if true; allow write: if isTeacher(); }
+    match /meta/{id}    { allow read: if true; allow write: if isTeacher(); }
 
     match /students/{id} {
       allow read: if isTeacher() || linkedTo(id);
@@ -34,12 +34,12 @@ service cloud.firestore {
 
     // Bookings and payments: a visitor creates their own; the teacher manages all.
     match /bookings/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending';
+      allow create: if isTeacher() || (signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending');
       allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update, delete: if isTeacher();
     }
     match /payments/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if isTeacher() || (signedIn() && request.resource.data.uid == request.auth.uid);
       allow read: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update, delete: if isTeacher();
     }
